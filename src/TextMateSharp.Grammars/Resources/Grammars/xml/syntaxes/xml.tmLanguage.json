@@ -361,9 +361,10 @@
 					"end": "--%>",
 					"endCaptures": {
 						"0": {
-							"name": "comment.block.xml"
+							"name": "punctuation.definition.comment.xml"
 						}
-					}
+					},
+					"name": "comment.block.xml"
 				},
 				{
 					"begin": "<!--",
@@ -375,9 +376,10 @@
 					"end": "-->",
 					"endCaptures": {
 						"0": {
-							"name": "comment.block.xml"
+							"name": "punctuation.definition.comment.xml"
 						}
 					},
+					"name": "comment.block.xml",
 					"patterns": [
 						{
 							"match": "--(?!>)",
