@@ -31,6 +31,28 @@ namespace TextMateSharp.Grammars.Tests
             Assert.That(options.GetScopeByExtension(".cs"), Is.EqualTo("source.cs"));
         }
 
+        [TestCase(".c", "source.c")]
+        [TestCase(".cpp", "source.cpp")]
+        [TestCase(".h", "source.cpp")]
+        [TestCase(".hpp", "source.cpp")]
+        [TestCase(".js", "source.js")]
+        [TestCase(".jsx", "source.js.jsx")]
+        public void Get_Scope_By_Extensions_Should_Return_Scope_Of_The_Extension_Language(
+            string extension, string expectedScope)
+        {
+            RegistryOptions options = new RegistryOptions(ThemeName.Light);
+
+            Assert.That(options.GetScopeByExtension(extension), Is.EqualTo(expectedScope));
+        }
+
+        [Test]
+        public void Get_Scope_By_Extensions_Should_Return_Null_For_Unknown_Extension()
+        {
+            RegistryOptions options = new RegistryOptions(ThemeName.Light);
+
+            Assert.That(options.GetScopeByExtension(".unknown"), Is.Null);
+        }
+
         [Test]
         public void Get_Scope_By_Language_Id_Should_Return_Scope()
         {

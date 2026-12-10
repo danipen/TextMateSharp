@@ -189,6 +189,12 @@ namespace TextMateSharp.Grammars
                         {
                             foreach (var grammar in definition.Contributes.Grammars)
                             {
+                                if (language.Id == grammar.Language)
+                                    return grammar.ScopeName;
+                            }
+
+                            foreach (var grammar in definition.Contributes.Grammars)
+                            {
                                 return grammar.ScopeName;
                             }
                         }
