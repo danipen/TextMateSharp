@@ -2,7 +2,10 @@
 using NUnit.Framework;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
+using System.Text;
 using TextMateSharp.Internal.Themes;
+using TextMateSharp.Internal.Themes.Reader;
 using TextMateSharp.Registry;
 using TextMateSharp.Themes;
 
@@ -656,6 +659,154 @@ namespace TextMateSharp.Tests.Themes
 
         #endregion Match tests
 
+        #region Include chain tests
+
+        private const string ThemeA = @"{
+            ""name"": ""A"",
+            ""include"": ""./b.json"",
+            ""colors"": { ""editor.foreground"": ""#AAAAAA"" },
+            ""tokenColors"": [
+                { ""scope"": ""keyword"", ""settings"": { ""foreground"": ""#A00000"" } },
+                { ""scope"": ""string.a"", ""settings"": { ""foreground"": ""#A11111"" } }
+            ]
+        }";
+
+        private const string ThemeB = @"{
+            ""name"": ""B"",
+            ""include"": ""./c.json"",
+            ""colors"": { ""editor.foreground"": ""#BBBBBB"", ""editor.background"": ""#B0B0B0"" },
+            ""tokenColors"": [
+                { ""scope"": ""keyword"", ""settings"": { ""foreground"": ""#B00000"" } },
+                { ""scope"": ""string.b"", ""settings"": { ""foreground"": ""#B11111"" } }
+            ]
+        }";
+
+        private const string ThemeC = @"{
+            ""name"": ""C"",
+            ""colors"": {
+                ""editor.foreground"": ""#CCCCCC"",
+                ""editor.background"": ""#C0C0C0"",
+                ""editor.selectionBackground"": ""#C1C1C1""
+            },
+            ""tokenColors"": [
+                { ""scope"": ""keyword"", ""settings"": { ""foreground"": ""#C00000"" } },
+                { ""scope"": ""string.c"", ""settings"": { ""foreground"": ""#C11111"" } }
+            ]
+        }";
+
+        [Test]
+        public void CreateFromRawTheme_IncludeChain_MatchesRulesOfEveryIncludedTheme()
+        {
+            // Arrange: A includes B, which includes C
+            Theme theme = CreateThemeFromFiles("a.json", new Dictionary<string, string>
+            {
+                ["a.json"] = ThemeA,
+                ["./b.json"] = ThemeB,
+                ["./c.json"] = ThemeC
+            });
+
+            // Act and Assert
+            Assert.AreEqual(new[] { "#A11111" }, MatchForegrounds(theme, "string.a"));
+            Assert.AreEqual(new[] { "#B11111" }, MatchForegrounds(theme, "string.b"));
+            Assert.AreEqual(new[] { "#C11111" }, MatchForegrounds(theme, "string.c"));
+        }
+
+        [Test]
+        public void CreateFromRawTheme_IncludeChain_MatchesTheThemeFirstThenEachIncludeInOrder()
+        {
+            // Arrange
+            Theme theme = CreateThemeFromFiles("a.json", new Dictionary<string, string>
+            {
+                ["a.json"] = ThemeA,
+                ["./b.json"] = ThemeB,
+                ["./c.json"] = ThemeC
+            });
+
+            // Act
+            string[] result = MatchForegrounds(theme, "keyword");
+
+            // Assert
+            Assert.AreEqual(new[] { "#A00000", "#B00000", "#C00000" }, result);
+        }
+
+        [Test]
+        public void CreateFromRawTheme_IncludeChain_NearerThemeColorsOverwriteFartherOnes()
+        {
+            // Arrange
+            Theme theme = CreateThemeFromFiles("a.json", new Dictionary<string, string>
+            {
+                ["a.json"] = ThemeA,
+                ["./b.json"] = ThemeB,
+                ["./c.json"] = ThemeC
+            });
+
+            // Act
+            ReadOnlyDictionary<string, string> colors = theme.GetGuiColorDictionary();
+
+            // Assert
+            Assert.AreEqual(3, colors.Count);
+            Assert.AreEqual("#AAAAAA", colors["editor.foreground"]);
+            Assert.AreEqual("#B0B0B0", colors["editor.background"]);
+            Assert.AreEqual("#C1C1C1", colors["editor.selectionBackground"]);
+        }
+
+        [Test]
+        public void CreateFromRawTheme_IncludeChainThatLoopsBack_StopsAtTheFirstThemeIncludedAgain()
+        {
+            // Arrange: A includes B, B includes C, and C includes B again
+            string themeC = ThemeC.Replace(@"""name"": ""C"",", @"""name"": ""C"", ""include"": ""./b.json"",");
+            Theme theme = CreateThemeFromFiles("a.json", new Dictionary<string, string>
+            {
+                ["a.json"] = ThemeA,
+                ["./b.json"] = ThemeB,
+                ["./c.json"] = themeC
+            });
+
+            // Act
+            string[] result = MatchForegrounds(theme, "keyword");
+
+            // Assert
+            Assert.AreEqual(new[] { "#A00000", "#B00000", "#C00000" }, result);
+        }
+
+        [Test]
+        public void CreateFromRawTheme_ThemeIncludingItself_FollowsTheIncludeOnce()
+        {
+            // Arrange
+            string themeC = ThemeC.Replace(@"""name"": ""C"",", @"""name"": ""C"", ""include"": ""./c.json"",");
+            Theme theme = CreateThemeFromFiles("./c.json", new Dictionary<string, string>
+            {
+                ["./c.json"] = themeC
+            });
+
+            // Act
+            string[] result = MatchForegrounds(theme, "keyword");
+
+            // Assert
+            Assert.AreEqual(new[] { "#C00000", "#C00000" }, result);
+        }
+
+        [Test]
+        public void CreateFromRawTheme_IncludeChainWithMissingTheme_KeepsTheThemesFoundBeforeIt()
+        {
+            // Arrange: B includes c.json, which the registry doesn't find
+            Theme theme = CreateThemeFromFiles("a.json", new Dictionary<string, string>
+            {
+                ["a.json"] = ThemeA,
+                ["./b.json"] = ThemeB
+            });
+
+            // Act
+            string[] result = MatchForegrounds(theme, "keyword");
+
+            // Assert
+            Assert.AreEqual(new[] { "#A00000", "#B00000" }, result);
+            Assert.AreEqual("#AAAAAA", theme.GetGuiColorDictionary()["editor.foreground"]);
+            Assert.AreEqual("#B0B0B0", theme.GetGuiColorDictionary()["editor.background"]);
+        }
+
+        #endregion Include chain tests
+
         #region ThemeTrieElementRule tests
 
         [Test]
@@ -1071,6 +1222,36 @@ namespace TextMateSharp.Tests.Themes
 
             IRegistryOptions registryOptions = CreateMockRegistryOptions(themeRaw, null);
             return Theme.CreateFromRawTheme(themeRaw, registryOptions);
+        }
+
+        private static Theme CreateThemeFromFiles(string themeName, Dictionary<string, string> themeFiles)
+        {
+            Mock<IRegistryOptions> mockRegistryOptions = new Mock<IRegistryOptions>();
+            mockRegistryOptions
+                .Setup(x => x.GetTheme(It.IsAny<string>()))
+                .Returns<string>(name => themeFiles.TryGetValue(name, out string json) ? ReadTheme(json) : null);
+
+            IRegistryOptions registryOptions = mockRegistryOptions.Object;
+            return Theme.CreateFromRawTheme(registryOptions.GetTheme(themeName), registryOptions);
+        }
+
+        private static IRawTheme ReadTheme(string json)
+        {
+            using StreamReader reader = new StreamReader(new MemoryStream(Encoding.UTF8.GetBytes(json)));
+            return ThemeReader.ReadThemeSync(reader);
+        }
+
+        private static string[] MatchForegrounds(Theme theme, string scope)
+        {
+            List<ThemeTrieElementRule> rules = theme.Match(new List<string> { scope });
+
+            string[] result = new string[rules.Count];
+            for (int i = 0; i < rules.Count; i++)
+            {
+                result[i] = theme.GetColor(rules[i].foreground);
+            }
+
+            return result;
         }
 
         #endregion helpers

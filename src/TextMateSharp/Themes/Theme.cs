@@ -11,7 +11,7 @@ namespace TextMateSharp.Themes
     public class Theme
     {
         private readonly ParsedTheme _theme;
-        private readonly ParsedTheme _include;
+        private readonly List<ParsedTheme> _includes;
         private readonly ColorMap _colorMap;
         private readonly Dictionary<string, string> _guiColorDictionary;
         private ReadOnlyDictionary<string, string> _cachedGuiColorDictionary;
@@ -29,27 +29,52 @@ namespace TextMateSharp.Themes
                 themeRuleList,
                 colorMap);
 
-            IRawTheme themeInclude;
-            ParsedTheme include = ParsedTheme.CreateFromParsedTheme(
-                ParsedTheme.ParseInclude(source, registryOptions, out themeInclude),
-                colorMap);
-
-            // First get colors from include, then try and overwrite with local colors..
-            // I don't see this happening currently, but here just in case that ever happens.
-            if (themeInclude != null)
+            // Follow the whole include chain, as VS Code does: the theme includes B, which
+            // includes C, and so on. Each name is followed once, so a chain that comes back
+            // to a theme already included ends there.
+            List<ParsedTheme> includes = new List<ParsedTheme>();
+            List<IRawTheme> themeIncludes = new List<IRawTheme>();
+            HashSet<string> followedIncludes = new HashSet<string>(StringComparer.Ordinal);
+            IRawTheme current = source;
+            while (true)
             {
-                ParsedTheme.ParsedGuiColors(themeInclude, guiColorsDictionary);
+                string includeName = current.GetInclude();
+                if (string.IsNullOrEmpty(includeName) || !followedIncludes.Add(includeName))
+                    break;
+
+                List<ParsedThemeRule> includeRules = ParsedTheme.ParseInclude(
+                    current, registryOptions, out IRawTheme themeInclude);
+                if (themeInclude == null)
+                    break;
+
+                includes.Add(ParsedTheme.CreateFromParsedTheme(includeRules, colorMap));
+                themeIncludes.Add(themeInclude);
+                current = themeInclude;
+            }
+
+            if (includes.Count == 0)
+            {
+                // As before: with no included theme, an empty one still puts the default
+                // colors in the color map
+                includes.Add(ParsedTheme.CreateFromParsedTheme(new List<ParsedThemeRule>(), colorMap));
+            }
+
+            // First get colors from the farthest include, then let each theme closer to the
+            // source, and the source itself, overwrite them.
+            for (int i = themeIncludes.Count - 1; i >= 0; i--)
+            {
+                ParsedTheme.ParsedGuiColors(themeIncludes[i], guiColorsDictionary);
             }
             ParsedTheme.ParsedGuiColors(source, guiColorsDictionary);
 
-            return new Theme(colorMap, theme, include, guiColorsDictionary);
+            return new Theme(colorMap, theme, includes, guiColorsDictionary);
         }
 
-        Theme(ColorMap colorMap, ParsedTheme theme, ParsedTheme include, Dictionary<string, string> guiColorDictionary)
+        Theme(ColorMap colorMap, ParsedTheme theme, List<ParsedTheme> includes, Dictionary<string, string> guiColorDictionary)
         {
             _colorMap = colorMap;
             _theme = theme;
-            _include = include;
+            _includes = includes;
             _guiColorDictionary = guiColorDictionary;
         }
 
@@ -60,8 +85,12 @@ namespace TextMateSharp.Themes
             for (int i = scopeNames.Count - 1; i >= 0; i--)
                 result.AddRange(this._theme.Match(scopeNames[i]));
 
-            for (int i = scopeNames.Count - 1; i >= 0; i--)
-                result.AddRange(this._include.Match(scopeNames[i]));
+            // Then each included theme, in the order the chain includes them
+            foreach (ParsedTheme include in this._includes)
+            {
+                for (int i = scopeNames.Count - 1; i >= 0; i--)
+                    result.AddRange(include.Match(scopeNames[i]));
+            }
 
             return result;
         }
