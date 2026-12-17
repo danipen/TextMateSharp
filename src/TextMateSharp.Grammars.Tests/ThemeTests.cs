@@ -42,5 +42,22 @@ namespace TextMateSharp.Grammars.Tests
             Assert.That(rule.Count, Is.GreaterThan(0));
             Assert.That(rule[0].name, Is.Not.Null.Or.Empty);
         }
+
+        [TestCase(ThemeName.LightPlus, "keyword", "#0000FF")]
+        [TestCase(ThemeName.LightPlus, "keyword.other", "#0000FF")]
+        [TestCase(ThemeName.LightPlus, "keyword.control", "#AF00DB")]
+        [TestCase(ThemeName.DarkPlus, "keyword", "#569CD6")]
+        [TestCase(ThemeName.DarkPlus, "keyword.other", "#569CD6")]
+        [TestCase(ThemeName.DarkPlus, "keyword.control", "#C586C0")]
+        public void Theme_Match_Should_Return_A_Colored_Rule_First(ThemeName themeName, string scope, string expectedColor)
+        {
+            RegistryOptions options = new RegistryOptions(themeName);
+
+            Theme theme = Theme.CreateFromRawTheme(options.LoadTheme(themeName), options);
+
+            var rules = theme.Match(new List<string>() { scope });
+
+            Assert.That(theme.GetColor(rules[0].foreground), Is.EqualTo(expectedColor));
+        }
     }
 }

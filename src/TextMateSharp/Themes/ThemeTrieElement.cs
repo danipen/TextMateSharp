@@ -75,7 +75,11 @@ namespace TextMateSharp.Themes
             if ("".Equals(scope))
             {
                 arr = new List<ThemeTrieElementRule>(rulesWithParentScopes.Count + 1);
-                arr.Add(this.mainRule);
+                // A node created only on the way to a more specific scope (`keyword` for a
+                // `keyword.control` rule) has a main rule that sets nothing. Returned first, it
+                // would hide the included theme's rule for the same scope.
+                if (!IsEmpty(this.mainRule))
+                    arr.Add(this.mainRule);
                 arr.AddRange(this.rulesWithParentScopes);
                 return ThemeTrieElement.SortBySpecificity(arr);
             }
@@ -104,6 +108,11 @@ namespace TextMateSharp.Themes
                 arr.Add(this.mainRule);
             arr.AddRange(this.rulesWithParentScopes);
             return ThemeTrieElement.SortBySpecificity(arr);
+        }
+
+        private static bool IsEmpty(ThemeTrieElementRule rule)
+        {
+            return rule.foreground == 0 && rule.background == 0 && rule.fontStyle == FontStyle.NotSet;
         }
 
         public void Insert(string name, int scopeDepth, string scope, List<string> parentScopes, FontStyle fontStyle, int foreground,
