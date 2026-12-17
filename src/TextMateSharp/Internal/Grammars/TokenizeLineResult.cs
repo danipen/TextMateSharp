@@ -2,7 +2,7 @@ using TextMateSharp.Grammars;
 
 namespace TextMateSharp.Internal.Grammars
 {
-    internal sealed class TokenizeLineResult : ITokenizeLineResult
+    internal sealed class TokenizeLineResult : ITokenizeLineResult, ITokenizeLineStoppedEarly
     {
         public IToken[] Tokens { get; private set; }
         public IStateStack RuleStack { get; private set; }
