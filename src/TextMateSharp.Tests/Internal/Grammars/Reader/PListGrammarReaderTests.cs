@@ -386,6 +386,47 @@ namespace TextMateSharp.Tests.Internal.Grammars.Reader
             Assert.AreEqual("Café", grammar.GetName());
         }
 
+        [TestCase("<plist version=\"1.0\"><dict><key>scopeName</key><string>source.test</string></dict></plist>")]
+        [TestCase("{ \"scopeName\": \"source.test\" }")]
+        public void Read_Stream_From_Its_Position_And_Leave_It_Open(string contents)
+        {
+            byte[] bytes = Encoding.UTF8.GetBytes("skipped " + contents);
+            using (MemoryStream stream = new MemoryStream(bytes))
+            {
+                stream.Position = "skipped ".Length;
+
+                Assert.AreEqual("source.test", GrammarReader.ReadGrammarSync(stream).GetScopeName());
+                Assert.IsTrue(stream.CanRead);
+            }
+        }
+
+        [TestCase("\n <plist version=\"1.0\"><dict><key>scopeName</key><string>source.test</string></dict></plist>")]
+        [TestCase("\n { \"scopeName\": \"source.test\" }")]
+        public void Read_Stream_That_Cannot_Seek(string contents)
+        {
+            using (NonSeekableStream stream = new NonSeekableStream(Encoding.UTF8.GetBytes(contents)))
+            {
+                Assert.AreEqual("source.test", GrammarReader.ReadGrammarSync(stream).GetScopeName());
+            }
+        }
+
+        class NonSeekableStream : MemoryStream
+        {
+            public NonSeekableStream(byte[] contents) : base(contents)
+            {
+            }
+
+            public override bool CanSeek => false;
+
+            public override long Position
+            {
+                get => throw new NotSupportedException();
+                set => throw new NotSupportedException();
+            }
+
+            public override long Seek(long offset, SeekOrigin loc) => throw new NotSupportedException();
+        }
+
         static IRawGrammar ReadBytes(byte[] contents)
         {
             using (MemoryStream stream = new MemoryStream(contents))

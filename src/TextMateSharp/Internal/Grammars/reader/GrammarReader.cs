@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text;
 
 using TextMateSharp.Internal.Parser.Json;
 using TextMateSharp.Internal.Parser.Xml;
@@ -39,31 +40,34 @@ namespace TextMateSharp.Internal.Grammars.Reader
 
         /// <summary>
         /// Reads a grammar in JSON (.tmLanguage.json) or in an XML property list
-        /// (.tmLanguage, .plist), whichever the contents are. An XML property list is
-        /// decoded as its encoding declaration says.
+        /// (.tmLanguage, .plist), whichever the contents are, from the stream's position.
+        /// An XML property list is decoded as its encoding declaration says.
+        /// The stream is left open.
         /// </summary>
         /// <exception cref="InvalidDataException">The contents hold no dictionary at their root.</exception>
         public static IRawGrammar ReadGrammarSync(Stream stream)
         {
-            byte[] bytes;
-            using (MemoryStream buffer = new MemoryStream())
+            if (!stream.CanSeek)
             {
-                stream.CopyTo(buffer);
-                bytes = buffer.ToArray();
-            }
-
-            int start = FindXmlStart(bytes);
-            if (start >= 0)
-            {
-                // XmlReader takes the bytes, so the XML declaration's encoding counts
-                XMLPListParser<IRawGrammar> xmlParser = new XMLPListParser<IRawGrammar>(false);
-                using (MemoryStream xml = new MemoryStream(bytes, start, bytes.Length - start, false))
+                // Looking at the first bytes needs a way back to them
+                using (MemoryStream buffer = new MemoryStream())
                 {
-                    return EnsureGrammar(xmlParser.Parse(xml));
+                    stream.CopyTo(buffer);
+                    buffer.Position = 0;
+                    return ReadGrammarSync(buffer);
                 }
             }
 
-            using (StreamReader reader = new StreamReader(new MemoryStream(bytes, false)))
+            long origin = stream.Position;
+            if (SkipToXmlStart(stream))
+            {
+                // XmlReader takes the bytes, so the XML declaration's encoding counts
+                XMLPListParser<IRawGrammar> xmlParser = new XMLPListParser<IRawGrammar>(false);
+                return EnsureGrammar(xmlParser.Parse(stream));
+            }
+
+            stream.Position = origin;
+            using (StreamReader reader = new StreamReader(stream, Encoding.UTF8, true, 1024, true))
             {
                 return ReadGrammarSync(reader);
             }
@@ -85,18 +89,26 @@ namespace TextMateSharp.Internal.Grammars.Reader
         }
 
         /// <summary>
-        /// Returns where the XML starts, past a UTF-8 byte order mark and whitespace,
-        /// or -1 if the bytes don't start with <c>&lt;</c> in a single-byte encoding.
-        /// UTF-16 text, with its byte order mark, is left to the text reader.
+        /// Reads past a UTF-8 byte order mark and whitespace, and leaves the stream on
+        /// the <c>&lt;</c> that starts the XML, if there is one. UTF-16 text, with its byte
+        /// order mark, is left to the text reader.
         /// </summary>
-        static int FindXmlStart(byte[] bytes)
+        static bool SkipToXmlStart(Stream stream)
         {
-            int i = 0;
-            if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
-                i = 3;
-            while (i < bytes.Length && (bytes[i] == ' ' || bytes[i] == '\t' || bytes[i] == '\r' || bytes[i] == '\n'))
-                i++;
-            return i < bytes.Length && bytes[i] == '<' ? i : -1;
+            int b = stream.ReadByte();
+            if (b == 0xEF)
+            {
+                if (stream.ReadByte() != 0xBB || stream.ReadByte() != 0xBF)
+                    return false;
+                b = stream.ReadByte();
+            }
+            while (b == ' ' || b == '\t' || b == '\r' || b == '\n')
+                b = stream.ReadByte();
+            if (b != '<')
+                return false;
+
+            stream.Position--;
+            return true;
         }
     }
 }
