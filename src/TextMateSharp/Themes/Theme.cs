@@ -146,7 +146,11 @@ namespace TextMateSharp.Themes
             }
             foreach (var kvp in colors)
             {
-                colorDictionary[kvp.Key] = (string)kvp.Value;
+                // Like VS Code, leave out a value that isn't a string
+                if (kvp.Value is string color)
+                {
+                    colorDictionary[kvp.Key] = color;
+                }
             }
         }
 
@@ -238,11 +242,15 @@ namespace TextMateSharp.Themes
                 }
                 else if (settingScope is IList<object> scopeList)
                 {
-                    // Direct cast avoids LINQ Cast<string>() iterator/IEnumerable allocation
+                    // A loop avoids LINQ's OfType<string>() iterator/IEnumerable allocation.
+                    // An entry that isn't a string is left out.
                     scopes = new List<string>(scopeList.Count);
                     for (int k = 0; k < scopeList.Count; k++)
                     {
-                        scopes.Add((string)scopeList[k]);
+                        if (scopeList[k] is string scopeEntry)
+                        {
+                            scopes.Add(scopeEntry);
+                        }
                     }
                 }
                 else
