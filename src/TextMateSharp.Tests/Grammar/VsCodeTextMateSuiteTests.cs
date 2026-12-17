@@ -40,7 +40,6 @@ namespace TextMateSharp.Tests.Grammar
         // regex engine differences.
         private static readonly Dictionary<(string, int), string> KnownDifferences = new()
         {
-            [("first-mate/tests.json", 21)] = "an end pattern with a back-reference to a capture of the begin match spanning the end of the line",
             [("suite1/tests.json", 1)] = "scope names with capture transforms (${1/(#)(#)?/...})",
             [("suite1/tests.json", 11)] = "nested repository includes in Markdown",
             [("suite1/tests.json", 15)] = "a rule without a match regex (ArgumentNullException in RegExpSource)",
