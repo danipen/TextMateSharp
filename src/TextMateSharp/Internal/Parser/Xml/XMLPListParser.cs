@@ -16,9 +16,32 @@ namespace TextMateSharp.Internal.Parser.Xml
             this.theme = theme;
         }
 
+        /// <summary>
+        /// Reads already decoded text: the XML declaration's encoding has no effect.
+        /// </summary>
         public T Parse(TextReader contents)
         {
-            XmlReaderSettings settings = new XmlReaderSettings
+            using (XmlReader reader = XmlReader.Create(contents, CreateSettings()))
+            {
+                return Parse(reader);
+            }
+        }
+
+        /// <summary>
+        /// Reads bytes, decoded as the byte order mark or the XML declaration says,
+        /// and as UTF-8 if neither does.
+        /// </summary>
+        public T Parse(Stream contents)
+        {
+            using (XmlReader reader = XmlReader.Create(contents, CreateSettings()))
+            {
+                return Parse(reader);
+            }
+        }
+
+        private static XmlReaderSettings CreateSettings()
+        {
+            return new XmlReaderSettings
             {
                 // A plist declares Apple's DTD; never read or download it
                 DtdProcessing = DtdProcessing.Ignore,
@@ -28,35 +51,35 @@ namespace TextMateSharp.Internal.Parser.Xml
                 // Whitespace inside <string> is part of the value
                 IgnoreWhitespace = false
             };
+        }
 
+        private T Parse(XmlReader reader)
+        {
             PList<T> pList = new PList<T>(theme);
             bool inElement = false;
 
-            using (XmlReader reader = XmlReader.Create(contents, settings))
+            while (reader.Read())
             {
-                while (reader.Read())
+                switch (reader.NodeType)
                 {
-                    switch (reader.NodeType)
-                    {
-                        case XmlNodeType.Element:
-                            inElement = true;
-                            pList.StartElement(reader.LocalName);
-                            if (reader.IsEmptyElement)
-                                pList.EndElement(reader.LocalName);
-                            break;
-
-                        case XmlNodeType.EndElement:
+                    case XmlNodeType.Element:
+                        inElement = true;
+                        pList.StartElement(reader.LocalName);
+                        if (reader.IsEmptyElement)
                             pList.EndElement(reader.LocalName);
-                            break;
+                        break;
 
-                        case XmlNodeType.Text:
-                        case XmlNodeType.CDATA:
-                        case XmlNodeType.Whitespace:
-                        case XmlNodeType.SignificantWhitespace:
-                            if (inElement)
-                                pList.AddString(reader.Value);
-                            break;
-                    }
+                    case XmlNodeType.EndElement:
+                        pList.EndElement(reader.LocalName);
+                        break;
+
+                    case XmlNodeType.Text:
+                    case XmlNodeType.CDATA:
+                    case XmlNodeType.Whitespace:
+                    case XmlNodeType.SignificantWhitespace:
+                        if (inElement)
+                            pList.AddString(reader.Value);
+                        break;
                 }
             }
 

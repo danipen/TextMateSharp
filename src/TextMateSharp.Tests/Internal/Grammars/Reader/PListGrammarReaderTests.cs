@@ -282,6 +282,86 @@ namespace TextMateSharp.Tests.Internal.Grammars.Reader
             }
         }
 
+        const string Latin1Plist = @"<?xml version=""1.0"" encoding=""ISO-8859-1""?>
+<plist version=""1.0"">
+<dict>
+    <key>scopeName</key>
+    <string>source.latin</string>
+    <key>name</key>
+    <string>Café</string>
+    <key>patterns</key>
+    <array>
+        <dict>
+            <key>match</key>
+            <string>é+</string>
+            <key>name</key>
+            <string>keyword.accent.latin</string>
+        </dict>
+    </array>
+</dict>
+</plist>";
+
+        [Test]
+        public void Load_Plist_Grammar_From_Path_Should_Honor_Its_Encoding_Declaration()
+        {
+            string path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".plist");
+            File.WriteAllBytes(path, Encoding.Latin1.GetBytes(Latin1Plist));
+            try
+            {
+                IGrammar grammar = new Registry.Registry(new RegistryOptions(ThemeName.DarkPlus))
+                    .LoadGrammarFromPathSync(path, 0, new Dictionary<string, int>());
+
+                Assert.AreEqual("Café", grammar.GetName());
+                const string line = "caféé";
+                IToken last = grammar.TokenizeLine(line).Tokens.Last(token => token.StartIndex < line.Length);
+                Assert.AreEqual(3, last.StartIndex);
+                Assert.AreEqual("keyword.accent.latin", last.Scopes[last.Scopes.Count - 1]);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [Test]
+        public void Read_Plist_Stream_Should_Honor_Its_Encoding_Declaration()
+        {
+            IRawGrammar grammar = ReadBytes(Encoding.Latin1.GetBytes("\r\n " + Latin1Plist));
+
+            Assert.AreEqual("Café", grammar.GetName());
+            Assert.AreEqual("é+", grammar.GetPatterns().Single().GetMatch());
+        }
+
+        [Test]
+        public void Read_Plist_Stream_With_Byte_Order_Mark_And_Leading_Whitespace()
+        {
+            string plist = "\n  <plist version=\"1.0\"><dict><key>scopeName</key><string>source.test</string>"
+                + "<key>name</key><string>Café</string></dict></plist>";
+
+            IRawGrammar utf8 = ReadBytes(new UTF8Encoding(true).GetPreamble().Concat(Encoding.UTF8.GetBytes(plist)).ToArray());
+            IRawGrammar utf16 = ReadBytes(Encoding.Unicode.GetPreamble().Concat(Encoding.Unicode.GetBytes(plist)).ToArray());
+
+            Assert.AreEqual("Café", utf8.GetName());
+            Assert.AreEqual("Café", utf16.GetName());
+        }
+
+        [Test]
+        public void Read_Json_Stream()
+        {
+            IRawGrammar grammar = ReadBytes(Encoding.UTF8.GetBytes("{ \"scopeName\": \"source.test\", \"name\": \"Café\" }"));
+
+            Assert.AreEqual("source.test", grammar.GetScopeName());
+            Assert.AreEqual("Café", grammar.GetName());
+        }
+
+        static IRawGrammar ReadBytes(byte[] contents)
+        {
+            using (MemoryStream stream = new MemoryStream(contents))
+            {
+                return GrammarReader.ReadGrammarSync(stream);
+            }
+        }
+
         static IRawGrammar Read(string contents)
         {
             using (MemoryStream stream = new MemoryStream(Encoding.UTF8.GetBytes(contents)))

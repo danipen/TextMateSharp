@@ -98,9 +98,9 @@ namespace TextMateSharp.Registry
             Dictionary<string, int> embeddedLanguages)
         {
             IRawGrammar rawGrammar = null;
-            using (StreamReader sr = new StreamReader(path))
+            using (FileStream stream = File.OpenRead(path))
             {
-                rawGrammar = GrammarReader.ReadGrammarSync(sr);
+                rawGrammar = GrammarReader.ReadGrammarSync(stream);
             }
             ICollection<string> injections = this.locator.GetInjections(rawGrammar.GetScopeName());
             this.syncRegistry.AddGrammar(rawGrammar, injections);
