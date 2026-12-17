@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Text;
 
 using TextMateSharp.Internal.Grammars.Parser;
@@ -120,7 +121,12 @@ namespace TextMateSharp.Internal.Parser
             }
             if (currObject == null)
             {
-                result = (T)value;
+                if (!(value is T root))
+                {
+                    throw new InvalidDataException(
+                        "A " + (theme ? "theme" : "grammar") + " must hold a dictionary at its root, not <" + tagName + ">.");
+                }
+                result = root;
             }
             else if (currObject.IsValueAsArray())
             {

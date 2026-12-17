@@ -244,6 +244,44 @@ namespace TextMateSharp.Tests.Internal.Grammars.Reader
                 "<plist version=\"1.0\"><dict><key>scopeName</key><string>source.test</dict></plist>"));
         }
 
+        [TestCase("<plist version=\"1.0\"/>")]
+        [TestCase("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n</plist>")]
+        [TestCase("")]
+        [TestCase("  \r\n")]
+        public void Read_Empty_Grammar_Should_Throw(string contents)
+        {
+            Assert.Throws<InvalidDataException>(() => Read(contents));
+        }
+
+        [TestCase("<plist version=\"1.0\"><array><dict/></array></plist>", "array")]
+        [TestCase("<plist version=\"1.0\"><string>source.test</string></plist>", "string")]
+        [TestCase("<plist version=\"1.0\"><true/></plist>", "true")]
+        [TestCase("[ { \"scopeName\": \"source.test\" } ]", "array")]
+        public void Read_Grammar_Without_A_Dictionary_Root_Should_Throw(string contents, string root)
+        {
+            InvalidDataException e = Assert.Throws<InvalidDataException>(() => Read(contents));
+
+            StringAssert.Contains("<" + root + ">", e.Message);
+        }
+
+        [Test]
+        public void Load_Empty_Plist_Grammar_From_Path_Should_Throw()
+        {
+            string path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".plist");
+            File.WriteAllText(path, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"/>\n");
+            try
+            {
+                Registry.Registry registry = new Registry.Registry(new RegistryOptions(ThemeName.DarkPlus));
+
+                Assert.Throws<InvalidDataException>(
+                    () => registry.LoadGrammarFromPathSync(path, 0, new Dictionary<string, int>()));
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
         static IRawGrammar Read(string contents)
         {
             using (MemoryStream stream = new MemoryStream(Encoding.UTF8.GetBytes(contents)))

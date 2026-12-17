@@ -12,6 +12,7 @@ namespace TextMateSharp.Internal.Grammars.Reader
         /// Reads a grammar in JSON (.tmLanguage.json) or in an XML property list
         /// (.tmLanguage, .plist), whichever the contents are.
         /// </summary>
+        /// <exception cref="InvalidDataException">The contents hold no dictionary at their root.</exception>
         public static IRawGrammar ReadGrammarSync(StreamReader reader)
         {
             string contents = reader.ReadToEnd();
@@ -23,12 +24,19 @@ namespace TextMateSharp.Internal.Grammars.Reader
                 XMLPListParser<IRawGrammar> xmlParser = new XMLPListParser<IRawGrammar>(false);
                 using (StringReader stringReader = new StringReader(contents.Substring(start)))
                 {
-                    return xmlParser.Parse(stringReader);
+                    return EnsureGrammar(xmlParser.Parse(stringReader));
                 }
             }
 
             JSONPListParser<IRawGrammar> parser = new JSONPListParser<IRawGrammar>(false);
-            return parser.Parse(contents);
+            return EnsureGrammar(parser.Parse(contents));
+        }
+
+        static IRawGrammar EnsureGrammar(IRawGrammar grammar)
+        {
+            if (grammar == null)
+                throw new InvalidDataException("The grammar is empty: it holds no dictionary.");
+            return grammar;
         }
 
         static int SkipLeadingWhitespace(string contents)
