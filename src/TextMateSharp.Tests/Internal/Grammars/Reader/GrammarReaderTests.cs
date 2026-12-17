@@ -1,11 +1,15 @@
 ﻿using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 using NUnit.Framework;
 
+using TextMateSharp.Grammars;
 using TextMateSharp.Internal.Grammars.Reader;
 using TextMateSharp.Internal.Types;
+using TextMateSharp.Registry;
 using TextMateSharp.Tests.Resources;
+using TextMateSharp.Themes;
 
 namespace TextMateSharp.Tests.Internal.Grammars.Reader
 {
@@ -73,6 +77,105 @@ namespace TextMateSharp.Tests.Internal.Grammars.Reader
                     "keyword.other.alias.cs",
                     capture2.GetName());
             }
+        }
+
+        [TestCase("true", true)]
+        [TestCase("1", true)]
+        [TestCase("false", false)]
+        [TestCase("0", false)]
+        public void Read_ApplyEndPatternLast(string value, bool expected)
+        {
+            IRawGrammar grammar = ReadApplyEndPatternLastGrammar(value);
+
+            Assert.AreEqual(expected, grammar.GetPatterns().Single().IsApplyEndPatternLast());
+        }
+
+        [TestCase("true", "child")]
+        [TestCase("1", "child")]
+        [TestCase("false", "block")]
+        [TestCase("0", "block")]
+        public void ApplyEndPatternLast_Should_Let_A_Child_Pattern_Win_A_Tie_With_The_End_Pattern(
+            string value, string scopeAtTie)
+        {
+            IRawGrammar rawGrammar = ReadApplyEndPatternLastGrammar(value);
+            IGrammar grammar = new Registry.Registry(new SingleGrammarRegistry(rawGrammar)).LoadGrammar("source.test");
+
+            // The end pattern \} and the child pattern \}x both match at index 2
+            IToken atTie = grammar.TokenizeLine("{a}x}").Tokens.Single(token => token.StartIndex == 2);
+
+            Assert.AreEqual(scopeAtTie, atTie.Scopes[atTie.Scopes.Count - 1]);
+        }
+
+        [Test]
+        public void Read_Numbers_And_Booleans()
+        {
+            using (Stream ms = GenerateStreamFromString(
+                "{ \"scopeName\": \"source.test\", \"fileTypes\": [ \"a\", 1, 2.5, true, false ] }"))
+            using (StreamReader reader = new StreamReader(ms))
+            {
+                IRawGrammar grammar = GrammarReader.ReadGrammarSync(reader);
+
+                CollectionAssert.AreEqual(
+                    new object[] { "a", 1, 2.5f, true, false },
+                    (ICollection<object>)((IDictionary<string, object>)grammar)["fileTypes"]);
+            }
+        }
+
+        [Test]
+        [SetCulture("de-DE")]
+        public void Read_Numbers_With_A_Decimal_Comma_Culture()
+        {
+            using (Stream ms = GenerateStreamFromString("{ \"scopeName\": \"source.test\", \"values\": [ 2.5, 1000 ] }"))
+            using (StreamReader reader = new StreamReader(ms))
+            {
+                IRawGrammar grammar = GrammarReader.ReadGrammarSync(reader);
+
+                CollectionAssert.AreEqual(
+                    new object[] { 2.5f, 1000 },
+                    (ICollection<object>)((IDictionary<string, object>)grammar)["values"]);
+            }
+        }
+
+        static IRawGrammar ReadApplyEndPatternLastGrammar(string value)
+        {
+            string json = @"{
+                'scopeName': 'source.test',
+                'patterns': [
+                    {
+                        'name': 'block',
+                        'begin': '\\{',
+                        'end': '\\}',
+                        'applyEndPatternLast': VALUE,
+                        'patterns': [ { 'match': '\\}x', 'name': 'child' } ]
+                    }
+                ]
+            }".Replace("'", "\"").Replace("VALUE", value);
+
+            using (Stream ms = GenerateStreamFromString(json))
+            using (StreamReader reader = new StreamReader(ms))
+            {
+                return GrammarReader.ReadGrammarSync(reader);
+            }
+        }
+
+        class SingleGrammarRegistry : IRegistryOptions
+        {
+            private readonly IRawGrammar _grammar;
+            private readonly RegistryOptions _themes = new RegistryOptions(ThemeName.DarkPlus);
+
+            public SingleGrammarRegistry(IRawGrammar grammar)
+            {
+                _grammar = grammar;
+            }
+
+            public IRawGrammar GetGrammar(string scopeName) =>
+                scopeName == _grammar.GetScopeName() ? _grammar : null;
+
+            public ICollection<string> GetInjections(string scopeName) => null;
+
+            public IRawTheme GetTheme(string scopeName) => _themes.GetTheme(scopeName);
+
+            public IRawTheme GetDefaultTheme() => _themes.GetDefaultTheme();
         }
 
         static Stream GenerateStreamFromString(string s)

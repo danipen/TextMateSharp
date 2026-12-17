@@ -1,4 +1,6 @@
 using SimpleJSON;
+using System;
+using System.Globalization;
 using System.IO;
 
 namespace TextMateSharp.Internal.Parser.Json
@@ -56,6 +58,23 @@ namespace TextMateSharp.Internal.Parser.Json
                 pList.StartElement("string");
                 pList.AddString(node.Value);
                 pList.EndElement("string");
+            }
+            else if (node.IsBoolean)
+            {
+                // As a plist's <true/> and <false/>
+                string tagName = node.AsBool ? "true" : "false";
+                pList.StartElement(tagName);
+                pList.EndElement(tagName);
+            }
+            else if (node.IsNumber)
+            {
+                // As a plist's <integer> or <real>
+                double number = node.AsDouble;
+                bool isInteger = number == Math.Floor(number) && number >= int.MinValue && number <= int.MaxValue;
+                string tagName = isInteger ? "integer" : "real";
+                pList.StartElement(tagName);
+                pList.AddString(number.ToString(CultureInfo.InvariantCulture));
+                pList.EndElement(tagName);
             }
         }
     }
