@@ -54,6 +54,139 @@ namespace TextMateSharp.Grammars.Tests
         }
 
         [Test]
+        public void Languages_Should_Have_File_Names_And_Patterns_From_Package_Json()
+        {
+            RegistryOptions options = new RegistryOptions(ThemeName.Light);
+
+            Language dockerfile = options.GetLanguageByFileName("Dockerfile");
+
+            Assert.That(dockerfile.Id, Is.EqualTo("dockerfile"));
+            Assert.That(dockerfile.Filenames, Is.EqualTo(new[] { "Dockerfile", "Containerfile" }));
+            Assert.That(dockerfile.FilenamePatterns, Is.EqualTo(new[] { "Dockerfile.*", "Containerfile.*" }));
+            Assert.That(options.GetLanguageByExtension(".cs").Filenames, Is.Null);
+            Assert.That(options.GetLanguageByExtension(".cs").FilenamePatterns, Is.Null);
+        }
+
+        // The expectations come from the packages' package.json files
+        [TestCase("Makefile", "source.makefile")]
+        [TestCase("makefile", "source.makefile")]
+        [TestCase("GNUmakefile", "source.makefile")]
+        [TestCase("Dockerfile", "source.dockerfile")]
+        [TestCase("Containerfile", "source.dockerfile")]
+        [TestCase("Jenkinsfile", "source.groovy")]
+        [TestCase("Gemfile", "source.ruby")]
+        [TestCase("PKGBUILD", "source.shell")]
+        [TestCase(".env", "source.ini")]
+        [TestCase("composer.lock", "source.json")]
+        // typescript-basics claims tsconfig.json for jsonc, whose grammar is in the json package
+        [TestCase("tsconfig.json", "source.json.comments")]
+        public void Get_Scope_By_File_Name_Should_Return_Scope_Of_The_File_Name_Language(
+            string fileName, string expectedScope)
+        {
+            RegistryOptions options = new RegistryOptions(ThemeName.Light);
+
+            Assert.That(options.GetScopeByFileName(fileName), Is.EqualTo(expectedScope));
+        }
+
+        [TestCase("Dockerfile.dev", "source.dockerfile")]
+        [TestCase("Jenkinsfile.release", "source.groovy")]
+        [TestCase("tsconfig.app.json", "source.json.comments")]
+        [TestCase("jsconfig-base.json", "source.json.comments")]
+        [TestCase("docker-compose.yml", "source.yaml")]
+        [TestCase("compose.yaml", "source.yaml")]
+        public void Get_Scope_By_File_Name_Should_Match_File_Name_Patterns(string fileName, string expectedScope)
+        {
+            RegistryOptions options = new RegistryOptions(ThemeName.Light);
+
+            Assert.That(options.GetScopeByFileName(fileName), Is.EqualTo(expectedScope));
+        }
+
+        [TestCase("/home/me/project/.git/config", "source.ini")]
+        [TestCase(@"C:\project\.git\config", "source.ini")]
+        [TestCase("/home/me/.config/git/config", "source.ini")]
+        [TestCase(@"C:\project\Makefile", "source.makefile")]
+        [TestCase("/home/me/project/Dockerfile.dev", "source.dockerfile")]
+        [TestCase(@"C:\project\src\Program.cs", "source.cs")]
+        public void Get_Scope_By_File_Name_Should_Accept_A_Path(string path, string expectedScope)
+        {
+            RegistryOptions options = new RegistryOptions(ThemeName.Light);
+
+            Assert.That(options.GetScopeByFileName(path), Is.EqualTo(expectedScope));
+        }
+
+        [TestCase("Program.cs", "source.cs")]
+        [TestCase("main.cpp", "source.cpp")]
+        [TestCase("header.h", "source.cpp")]
+        [TestCase("app.js", "source.js")]
+        [TestCase("package.json", "source.json")]
+        [TestCase("README.MD", "text.html.markdown")]
+        public void Get_Scope_By_File_Name_Should_Fall_Back_To_The_Extension(string fileName, string expectedScope)
+        {
+            RegistryOptions options = new RegistryOptions(ThemeName.Light);
+
+            Assert.That(options.GetScopeByFileName(fileName), Is.EqualTo(expectedScope));
+            Assert.That(
+                options.GetScopeByFileName(fileName),
+                Is.EqualTo(options.GetScopeByExtension(Path.GetExtension(fileName))));
+        }
+
+        [TestCase("config")]
+        [TestCase("Makefile.unknown")]
+        [TestCase("file.unknown")]
+        [TestCase("")]
+        [TestCase(null)]
+        public void Get_Scope_By_File_Name_Should_Return_Null_For_Unknown_File(string fileName)
+        {
+            RegistryOptions options = new RegistryOptions(ThemeName.Light);
+
+            Assert.That(options.GetScopeByFileName(fileName), Is.Null);
+            Assert.That(options.GetLanguageByFileName(fileName), Is.Null);
+        }
+
+        [TestCase("settings.foo", true)]
+        [TestCase("settings.bar", true)]
+        [TestCase("settings.baz", false)]
+        [TestCase("build1.cfg", true)]
+        [TestCase("build12.cfg", false)]
+        [TestCase("/work/conf/app.cfg", true)]
+        [TestCase("/work/deep/conf/app.cfg", true)]
+        [TestCase("/work/conf/sub/app.cfg", false)]
+        [TestCase("/work/src/a/b/special.txt", true)]
+        [TestCase("/work/special.txt", false)]
+        public void Get_Language_By_File_Name_Should_Match_Glob_Patterns_Of_A_Local_Package(
+            string fileName, bool expectedMatch)
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "textmatesharp-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                string packageJson = Path.Combine(directory, "package.json");
+                File.WriteAllText(packageJson, @"{
+                    ""name"": ""test"",
+                    ""contributes"": {
+                        ""languages"": [{
+                            ""id"": ""test"",
+                            ""filenamePatterns"": [ ""*.{foo,bar}"", ""build?.cfg"", ""**/conf/*.cfg"", ""**/src/**/special.txt"" ]
+                        }],
+                        ""grammars"": [{ ""language"": ""test"", ""scopeName"": ""source.test"", ""path"": ""./test.json"" }]
+                    }
+                }");
+
+                RegistryOptions options = new RegistryOptions(ThemeName.Light);
+                options.LoadFromLocalFile("TEST", packageJson);
+
+                Language language = options.GetLanguageByFileName(fileName);
+
+                Assert.That(language?.Id == "test", Is.EqualTo(expectedMatch));
+                Assert.That(options.GetScopeByFileName(fileName) == "source.test", Is.EqualTo(expectedMatch));
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        [Test]
         public void Get_Scope_By_Language_Id_Should_Return_Scope()
         {
             RegistryOptions options = new RegistryOptions(ThemeName.Light);
