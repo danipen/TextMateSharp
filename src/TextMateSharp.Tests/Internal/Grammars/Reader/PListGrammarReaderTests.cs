@@ -276,6 +276,26 @@ namespace TextMateSharp.Tests.Internal.Grammars.Reader
             Assert.AreEqual(1000, raw["integer"]);
         }
 
+        [TestCase("<dict><key>scopeName</key><string>source.test</string><string>other</string></dict>")]
+        [TestCase("<dict><key>scopeName</key><string>source.test</string><dict/></dict>")]
+        [TestCase("<dict><key>scopeName</key><string>source.test</string><array/></dict>")]
+        [TestCase("<dict><string>source.test</string></dict>")]
+        public void Read_Plist_Value_Without_A_Key_Should_Throw(string dict)
+        {
+            InvalidDataException e = Assert.Throws<InvalidDataException>(
+                () => Read("<plist version=\"1.0\">" + dict + "</plist>"));
+
+            StringAssert.Contains("<key>", e.Message);
+        }
+
+        [Test]
+        public void Read_Plist_With_Two_Root_Values_Should_Throw()
+        {
+            Assert.Throws<InvalidDataException>(() => Read("<plist version=\"1.0\">"
+                + "<dict><key>scopeName</key><string>source.first</string></dict>"
+                + "<dict><key>scopeName</key><string>source.second</string></dict></plist>"));
+        }
+
         [Test]
         public void Load_Empty_Plist_Grammar_From_Path_Should_Throw()
         {

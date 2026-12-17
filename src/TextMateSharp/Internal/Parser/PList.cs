@@ -13,6 +13,7 @@ namespace TextMateSharp.Internal.Parser
         private List<string> errors;
         private PListObject currObject;
         private T result;
+        private bool hasResult;
         private StringBuilder text;
 
         public PList(bool theme)
@@ -126,7 +127,13 @@ namespace TextMateSharp.Internal.Parser
                     throw new System.IO.InvalidDataException(
                         "A " + (theme ? "theme" : "grammar") + " must hold a dictionary at its root, not <" + tagName + ">.");
                 }
+                if (hasResult)
+                {
+                    throw new System.IO.InvalidDataException(
+                        "A " + (theme ? "theme" : "grammar") + " must hold one dictionary at its root, not two.");
+                }
                 result = root;
+                hasResult = true;
             }
             else if (currObject.IsValueAsArray())
             {
@@ -134,14 +141,13 @@ namespace TextMateSharp.Internal.Parser
             }
             else
             {
-                if (currObject.GetLastKey() != null)
+                // Each key takes one value, as in vscode-textmate's plist parser
+                if (currObject.GetLastKey() == null)
                 {
-                    currObject.AddValue(value);
+                    throw new System.IO.InvalidDataException("A <" + tagName + "> in a <dict> has no <key> before it.");
                 }
-                else
-                {
-                    errors.Add("Dictionary key missing for value " + value);
-                }
+                currObject.AddValue(value);
+                currObject.SetLastKey(null);
             }
         }
 
