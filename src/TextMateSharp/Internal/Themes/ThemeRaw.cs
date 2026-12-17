@@ -35,7 +35,7 @@ namespace TextMateSharp.Internal.Themes
             if (result == null)
                 return null;
 
-            return result.Cast<IRawThemeSetting>().ToList();
+            return result.OfType<IRawThemeSetting>().ToList();
         }
 
         public ICollection<IRawThemeSetting> GetTokenColors()
@@ -45,7 +45,7 @@ namespace TextMateSharp.Internal.Themes
             if (result == null)
                 return null;
 
-            return result.Cast<IRawThemeSetting>().ToList();
+            return result.OfType<IRawThemeSetting>().ToList();
         }
 
         public ICollection<KeyValuePair<string,object>> GetGuiColors()
@@ -55,7 +55,7 @@ namespace TextMateSharp.Internal.Themes
             if (result == null)
                 return null;
 
-            return result.Cast<KeyValuePair<string,object>>().ToList();
+            return result.OfType<KeyValuePair<string,object>>().ToList();
         }
 
         public object GetScope()
@@ -89,7 +89,9 @@ namespace TextMateSharp.Internal.Themes
             if (!TryGetValue(key, out result))
                 return default(T);
 
-            return (T)result;
+            // A value of another type, such as a number where a theme should have a string,
+            // is left out as if the key weren't there
+            return result is T value ? value : default(T);
         }
     }
 }
