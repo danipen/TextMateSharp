@@ -25,7 +25,7 @@ namespace TextMateSharp.Internal.Rules
         {
             if (this._cachedCompiledPatterns == null)
             {
-                this._cachedCompiledPatterns = new RegExpSourceList();
+                this._cachedCompiledPatterns = new RegExpSourceList(grammar);
                 this.CollectPatternsRecursive(grammar, this._cachedCompiledPatterns, true);
             }
             return this._cachedCompiledPatterns.Compile(allowA, allowG);

@@ -90,27 +90,56 @@ namespace TextMateSharp.Internal.Oniguruma
                 maxClassRanges: 1 << 20, maxCaptureGroups: 32767, maxCompileWork: 1L << 32, maxPlanBytes: 1L << 30,
                 maxCompileMemoryBytes: 1L << 30));
 
+        // Stands in for an invalid regex, which throws when a search reaches it.
+        private static readonly OnigurumaPattern NeverMatches = OnigurumaPattern.Parse("(?!)", RegexProfiles.OnigurumaTextMate);
+
         private readonly OnigurumaScanner _scanner;
         // The first invalid regex and its source, or -1.
         private readonly int _invalidIndex = -1;
         private readonly string _invalidSource;
 
 
-        public OnigScanner(string[] regexps)
+        public OnigScanner(string[] regexps) : this(regexps, null, null)
+        {
+        }
+
+        // A scanner whose patterns come from cache, and go into it once parsed, where cacheable says so (all of them
+        // when cacheable is null). No cache parses every pattern.
+        internal OnigScanner(string[] regexps, bool[] cacheable, OnigPatternCache cache)
         {
             var patterns = new OnigurumaPattern[regexps.Length];
             for (int i = 0; i < regexps.Length; i++)
             {
-                string source = Preprocess(regexps[i]);
-                if (!OnigurumaPattern.TryParse(source, RegexProfiles.OnigurumaTextMate, out var pattern, out _, Options))
+                bool useCache = cache != null && (cacheable == null || cacheable[i]);
+                OnigurumaPattern pattern = null;
+                bool isCached = false;
+                if (useCache)
+                {
+                    pattern = cache.Get(regexps[i], out isCached);
+                }
+
+                if (!isCached)
+                {
+                    if (!OnigurumaPattern.TryParse(Preprocess(regexps[i]), RegexProfiles.OnigurumaTextMate, out pattern, out _, Options))
+                    {
+                        pattern = null;
+                    }
+
+                    if (useCache)
+                    {
+                        cache.Add(regexps[i], pattern);
+                    }
+                }
+
+                if (pattern == null)
                 {
                     if (_invalidIndex < 0)
                     {
                         _invalidIndex = i;
-                        _invalidSource = source;
+                        _invalidSource = Preprocess(regexps[i]);
                     }
 
-                    pattern = OnigurumaPattern.Parse("(?!)", RegexProfiles.OnigurumaTextMate);
+                    pattern = NeverMatches;
                 }
 
                 patterns[i] = pattern;

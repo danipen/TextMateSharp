@@ -27,6 +27,9 @@ namespace TextMateSharp.Internal.Grammars
         private readonly List<TokenTypeMatcher> _tokenTypeMatchers;
         private readonly BalancedBracketSelectors _balancedBracketSelectors;
 
+        // The regex patterns this grammar's scanners have parsed, shared by its rules.
+        internal OnigPatternCache PatternCache { get; } = new OnigPatternCache();
+
         public Grammar(
             string scopeName,
             IRawGrammar grammar,

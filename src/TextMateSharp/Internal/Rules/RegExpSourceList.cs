@@ -1,5 +1,6 @@
 using TextMateSharp.Internal.Oniguruma;
 using System.Collections.Generic;
+using TextMateSharp.Internal.Grammars;
 
 namespace TextMateSharp.Internal.Rules
 {
@@ -19,6 +20,17 @@ namespace TextMateSharp.Internal.Rules
         private bool _hasAnchors;
         private CompiledRule _cached;
         private readonly RegExpSourceListAnchorCache _anchorCache = new RegExpSourceListAnchorCache();
+        private readonly OnigPatternCache _patternCache;
+
+        public RegExpSourceList()
+        {
+        }
+
+        // A list whose scanners share the patterns parsed by the grammar's other lists.
+        internal RegExpSourceList(IRuleRegistry grammar)
+        {
+            _patternCache = (grammar as Grammar)?.PatternCache;
+        }
 
         internal void Push(RegExpSource item)
         {
@@ -113,9 +125,20 @@ namespace TextMateSharp.Internal.Rules
             return new CompiledRule(CreateOnigScanner(regexps.ToArray()), GetRules());
         }
 
-        private static OnigScanner CreateOnigScanner(string[] regexps)
+        private OnigScanner CreateOnigScanner(string[] regexps)
         {
-            return new OnigScanner(regexps);
+            if (_patternCache == null)
+            {
+                return new OnigScanner(regexps);
+            }
+
+            // A source with back-references is resolved against the text that began its rule: it is not kept.
+            bool[] cacheable = new bool[regexps.Length];
+            for (int i = 0; i < cacheable.Length; i++)
+            {
+                cacheable[i] = !_items[i].HasBackReferences();
+            }
+            return new OnigScanner(regexps, cacheable, _patternCache);
         }
 
         private IList<RuleId> GetRules()
