@@ -115,11 +115,6 @@ namespace TextMateSharp.Tests.Grammar
 
         private static IRawGrammar Read(string path)
         {
-            if (!File.Exists(path))
-            {
-                path += ".json";
-            }
-
             using var reader = new StreamReader(path);
             return GrammarReader.ReadGrammarSync(reader);
         }

@@ -10,6 +10,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Resources\**\*.json" Exclude="Resources\vscode-textmate\**" />
     <None Include="Resources\vscode-textmate\**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Resources\erlang\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

@@ -14,9 +14,13 @@ namespace TextMateSharp.Internal.Parser.Json
 
         public T Parse(StreamReader contents)
         {
+            return Parse(contents.ReadToEnd());
+        }
+
+        internal T Parse(string jsonContent)
+        {
             PList<T> pList = new PList<T>(theme);
 
-            string jsonContent = contents.ReadToEnd();
             JSONNode root = JSON.Parse(jsonContent);
 
             ProcessNode(root, pList);
