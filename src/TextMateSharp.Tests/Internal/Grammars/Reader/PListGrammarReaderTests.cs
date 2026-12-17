@@ -265,6 +265,18 @@ namespace TextMateSharp.Tests.Internal.Grammars.Reader
         }
 
         [Test]
+        [SetCulture("de-DE")]
+        public void Read_Plist_Numbers_With_A_Decimal_Comma_Culture()
+        {
+            IRawGrammar grammar = Read("<plist version=\"1.0\"><dict><key>scopeName</key><string>source.test</string>"
+                + "<key>real</key><real>1.5</real><key>integer</key><integer>1000</integer></dict></plist>");
+
+            IDictionary<string, object> raw = (IDictionary<string, object>)grammar;
+            Assert.AreEqual(1.5f, raw["real"]);
+            Assert.AreEqual(1000, raw["integer"]);
+        }
+
+        [Test]
         public void Load_Empty_Plist_Grammar_From_Path_Should_Throw()
         {
             string path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".plist");

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 
 using TextMateSharp.Internal.Grammars.Parser;
@@ -85,7 +86,7 @@ namespace TextMateSharp.Internal.Parser
             }
             else if ("integer".Equals(tagName))
             {
-                if (!int.TryParse(t, out int i))
+                if (!int.TryParse(t, NumberStyles.Integer, CultureInfo.InvariantCulture, out int i))
                 {
                     errors.Add(t + " is not an integer");
                     return;
@@ -94,7 +95,7 @@ namespace TextMateSharp.Internal.Parser
             }
             else if ("real".Equals(tagName))
             {
-                if (!float.TryParse(t, out float f))
+                if (!float.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out float f))
                 {
                     errors.Add(t + " is not a float");
                     return;
