@@ -213,6 +213,15 @@ namespace TextMateSharp.Grammars
         /// with a slash, such as <c>**/.git/config</c>, matches the whole path; others match the
         /// file name.
         /// </summary>
+        /// <remarks>
+        /// When several languages claim a file, the order in which their packages were added
+        /// decides, as registration order does in VS Code: the bundled packages come first, then
+        /// the packages loaded with <see cref="LoadFromLocalDir"/> or <c>LoadFromLocalFile</c>, in
+        /// load order. A file name, or a pattern as long as the longest match, in a later package
+        /// wins, so a local package can claim <c>Dockerfile</c> or <c>Dockerfile.*</c> from the
+        /// bundled one. An extension as long as the longest match keeps the first package's
+        /// language, as <see cref="GetLanguageByExtension"/> does.
+        /// </remarks>
         /// <param name="fileName">A file name, such as <c>Makefile</c>, or a path.</param>
         /// <returns>The language, or <c>null</c> if no language claims the file.</returns>
         public Language GetLanguageByFileName(string fileName)
@@ -270,6 +279,9 @@ namespace TextMateSharp.Grammars
             string path = fileName.Replace('\\', '/');
             string name = path.Substring(path.LastIndexOf('/') + 1);
 
+            Language fileNameMatch = null;
+            GrammarDefinition fileNameDefinition = null;
+
             Language patternMatch = null;
             GrammarDefinition patternDefinition = null;
             int patternLength = 0;
@@ -278,6 +290,11 @@ namespace TextMateSharp.Grammars
             GrammarDefinition extensionDefinition = null;
             int extensionLength = 0;
 
+            // Packages in the order they were added: the bundled ones, then the local ones in load
+            // order (a Dictionary enumerates in insertion order when nothing is removed). A file
+            // name, or a pattern of equal length, registered later wins, as in VS Code, so a local
+            // package can take Dockerfile from the bundled one. An extension of equal length keeps
+            // the first, as GetLanguageByExtension and GetScopeByExtension do.
             foreach (GrammarDefinition definition in _availableGrammars.Values)
             {
                 if (definition.Contributes?.Languages == null)
@@ -291,8 +308,8 @@ namespace TextMateSharp.Grammars
                         {
                             if (name.Equals(languageFileName, StringComparison.OrdinalIgnoreCase))
                             {
-                                languageDefinition = definition;
-                                return language;
+                                fileNameMatch = language;
+                                fileNameDefinition = definition;
                             }
                         }
                     }
@@ -301,7 +318,7 @@ namespace TextMateSharp.Grammars
                     {
                         foreach (var pattern in language.FilenamePatterns)
                         {
-                            if (pattern.Length > patternLength &&
+                            if ((patternMatch == null || pattern.Length >= patternLength) &&
                                 FileNamePattern.IsMatch(pattern, pattern.IndexOf('/') >= 0 ? path : name))
                             {
                                 patternMatch = language;
@@ -325,6 +342,12 @@ namespace TextMateSharp.Grammars
                         }
                     }
                 }
+            }
+
+            if (fileNameMatch != null)
+            {
+                languageDefinition = fileNameDefinition;
+                return fileNameMatch;
             }
 
             if (patternMatch != null)

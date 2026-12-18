@@ -220,6 +220,71 @@ namespace TextMateSharp.Grammars.Tests
             }
         }
 
+        // A file name or a pattern of equal length in a package loaded later wins, as in VS Code;
+        // an extension of equal length keeps the first, as GetScopeByExtension does
+        [TestCase("Dockerfile", "local-docker", "source.local-docker")]
+        [TestCase("Dockerfile.dev", "local-docker", "source.local-docker")]
+        [TestCase("Buildfile", "second", "source.second")]
+        [TestCase("Buildfile.release", "second", "source.second")]
+        [TestCase("app.build", "first", "source.first")]
+        [TestCase("Program.cs", "csharp", "source.cs")]
+        public void Get_Scope_By_File_Name_Should_Prefer_File_Names_And_Patterns_Of_The_Package_Loaded_Last(
+            string fileName, string expectedLanguage, string expectedScope)
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "textmatesharp-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                string localDocker = WritePackage(directory, "local-docker", @"{
+                    ""name"": ""local-docker"",
+                    ""contributes"": {
+                        ""languages"": [{
+                            ""id"": ""local-docker"",
+                            ""filenames"": [ ""Dockerfile"" ],
+                            ""filenamePatterns"": [ ""Dockerfile.*"" ],
+                            ""extensions"": [ "".cs"" ]
+                        }],
+                        ""grammars"": [{ ""language"": ""local-docker"", ""scopeName"": ""source.local-docker"", ""path"": ""./docker.json"" }]
+                    }
+                }");
+                string first = WritePackage(directory, "first", @"{
+                    ""name"": ""first"",
+                    ""contributes"": {
+                        ""languages"": [{
+                            ""id"": ""first"",
+                            ""filenames"": [ ""Buildfile"" ],
+                            ""filenamePatterns"": [ ""Buildfile.*"" ],
+                            ""extensions"": [ "".build"" ]
+                        }],
+                        ""grammars"": [{ ""language"": ""first"", ""scopeName"": ""source.first"", ""path"": ""./first.json"" }]
+                    }
+                }");
+                string second = WritePackage(directory, "second", @"{
+                    ""name"": ""second"",
+                    ""contributes"": {
+                        ""languages"": [{
+                            ""id"": ""second"",
+                            ""filenames"": [ ""Buildfile"" ],
+                            ""filenamePatterns"": [ ""Buildfile.*"" ],
+                            ""extensions"": [ "".build"" ]
+                        }],
+                        ""grammars"": [{ ""language"": ""second"", ""scopeName"": ""source.second"", ""path"": ""./second.json"" }]
+                    }
+                }");
+
+                RegistryOptions options = new RegistryOptions(ThemeName.Light);
+                options.LoadFromLocalFile("LOCAL-DOCKER", localDocker);
+                options.LoadFromLocalFile("FIRST", first);
+                options.LoadFromLocalFile("SECOND", second);
+
+                Assert.That(options.GetLanguageByFileName(fileName).Id, Is.EqualTo(expectedLanguage));
+                Assert.That(options.GetScopeByFileName(fileName), Is.EqualTo(expectedScope));
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
         static string WritePackage(string directory, string name, string packageJson)
         {
             string packageDirectory = Path.Combine(directory, name);
