@@ -186,6 +186,49 @@ namespace TextMateSharp.Grammars.Tests
             }
         }
 
+        [TestCase("NoGrammarFile")]
+        [TestCase("NoGrammarFile.dev")]
+        [TestCase("file.nogrammar")]
+        public void Get_Scope_By_File_Name_Should_Return_Null_For_A_Language_Without_A_Grammar(string fileName)
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "textmatesharp-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                // A package may contribute languages and no grammars
+                string packageJson = WritePackage(directory, "nogrammar", @"{
+                    ""name"": ""nogrammar"",
+                    ""contributes"": {
+                        ""languages"": [{
+                            ""id"": ""nogrammar"",
+                            ""filenames"": [ ""NoGrammarFile"" ],
+                            ""filenamePatterns"": [ ""NoGrammarFile.*"" ],
+                            ""extensions"": [ "".nogrammar"" ]
+                        }]
+                    }
+                }");
+
+                RegistryOptions options = new RegistryOptions(ThemeName.Light);
+                options.LoadFromLocalFile("NOGRAMMAR", packageJson);
+
+                Assert.That(options.GetLanguageByFileName(fileName).Id, Is.EqualTo("nogrammar"));
+                Assert.That(options.GetScopeByFileName(fileName), Is.Null);
+                Assert.That(options.GetScopeByLanguageId("nogrammar"), Is.Null);
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        static string WritePackage(string directory, string name, string packageJson)
+        {
+            string packageDirectory = Path.Combine(directory, name);
+            Directory.CreateDirectory(packageDirectory);
+            string path = Path.Combine(packageDirectory, "package.json");
+            File.WriteAllText(path, packageJson);
+            return path;
+        }
+
         [Test]
         public void Get_Scope_By_Language_Id_Should_Return_Scope()
         {

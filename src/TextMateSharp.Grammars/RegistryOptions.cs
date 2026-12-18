@@ -344,6 +344,10 @@ namespace TextMateSharp.Grammars
 
             foreach (GrammarDefinition definition in _availableGrammars.Values)
             {
+                // A local package may contribute languages and no grammars
+                if (definition.Contributes?.Grammars == null)
+                    continue;
+
                 foreach (var grammar in definition.Contributes.Grammars)
                 {
                     if (languageId.Equals(grammar.Language))
