@@ -40,6 +40,7 @@ namespace TextMateSharp.Grammars
         public string Language { get; set; }
         public string ScopeName { get; set; }
         public string Path { get; set; }
+        public List<string> InjectTo { get; set; }
     }
 
     public class Snippet
@@ -183,12 +184,23 @@ namespace TextMateSharp.Grammars
                 contributes.Grammars = new List<Grammar>();
                 foreach (JSONNode grammarNode in node["grammars"].Children)
                 {
-                    contributes.Grammars.Add(new Grammar
+                    var grammar = new Grammar
                     {
                         Language = grammarNode["language"],
                         ScopeName = grammarNode["scopeName"],
                         Path = grammarNode["path"]
-                    });
+                    };
+
+                    if (grammarNode["injectTo"] != null && grammarNode["injectTo"].IsArray)
+                    {
+                        grammar.InjectTo = new List<string>();
+                        foreach (JSONNode scope in grammarNode["injectTo"].Children)
+                        {
+                            grammar.InjectTo.Add(scope.Value);
+                        }
+                    }
+
+                    contributes.Grammars.Add(grammar);
                 }
             }
 

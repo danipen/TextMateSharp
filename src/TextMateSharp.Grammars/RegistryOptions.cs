@@ -227,9 +227,46 @@ namespace TextMateSharp.Grammars
             return GetTheme(GetThemeFile(name));
         }
 
+        /// <summary>
+        /// Returns the scope names of the grammars to inject into <paramref name="scopeName"/>:
+        /// those whose package.json lists the scope, or a prefix of it, in injectTo, as VS Code
+        /// does (source.js also injects into source.js.jsx). Returns null when there are none.
+        /// </summary>
         public ICollection<string> GetInjections(string scopeName)
         {
-            return null;
+            if (string.IsNullOrEmpty(scopeName))
+                return null;
+
+            List<string> result = null;
+            string[] scopeParts = scopeName.Split('.');
+
+            for (int i = 1; i <= scopeParts.Length; i++)
+            {
+                string subScopeName = string.Join(".", scopeParts, 0, i);
+
+                foreach (GrammarDefinition definition in _availableGrammars.Values)
+                {
+                    if (definition.Contributes?.Grammars == null)
+                        continue;
+
+                    foreach (Grammar grammar in definition.Contributes.Grammars)
+                    {
+                        if (grammar.InjectTo == null || string.IsNullOrEmpty(grammar.ScopeName))
+                            continue;
+
+                        if (!grammar.InjectTo.Contains(subScopeName))
+                            continue;
+
+                        if (result == null)
+                            result = new List<string>();
+
+                        if (!result.Contains(grammar.ScopeName))
+                            result.Add(grammar.ScopeName);
+                    }
+                }
+            }
+
+            return result;
         }
 
         public IRawTheme GetTheme(string scopeName)
