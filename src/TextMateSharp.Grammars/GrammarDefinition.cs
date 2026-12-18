@@ -21,6 +21,10 @@ namespace TextMateSharp.Grammars
     {
         public string Id { get; set; }
         public List<string> Extensions { get; set; }
+        /// <summary>File names of the language, such as <c>Makefile</c> (package.json's <c>filenames</c>).</summary>
+        public List<string> Filenames { get; set; }
+        /// <summary>Glob patterns of the language's file names or paths, such as <c>Dockerfile.*</c> (package.json's <c>filenamePatterns</c>).</summary>
+        public List<string> FilenamePatterns { get; set; }
         public List<string> Aliases { get; set; }
         public string ConfigurationFile { get; set; }
         public LanguageConfiguration Configuration {get; set;}
@@ -154,6 +158,24 @@ namespace TextMateSharp.Grammars
                         foreach (JSONNode ext in langNode["extensions"].Children)
                         {
                             language.Extensions.Add(ext.Value);
+                        }
+                    }
+
+                    if (langNode["filenames"] != null && langNode["filenames"].IsArray)
+                    {
+                        language.Filenames = new List<string>();
+                        foreach (JSONNode fileName in langNode["filenames"].Children)
+                        {
+                            language.Filenames.Add(fileName.Value);
+                        }
+                    }
+
+                    if (langNode["filenamePatterns"] != null && langNode["filenamePatterns"].IsArray)
+                    {
+                        language.FilenamePatterns = new List<string>();
+                        foreach (JSONNode pattern in langNode["filenamePatterns"].Children)
+                        {
+                            language.FilenamePatterns.Add(pattern.Value);
                         }
                     }
 

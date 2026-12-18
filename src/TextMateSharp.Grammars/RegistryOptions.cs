@@ -205,6 +205,161 @@ namespace TextMateSharp.Grammars
             return null;
         }
 
+        /// <summary>
+        /// Finds the language of a file by its name or path, as VS Code does: a name in a
+        /// language's <see cref="Language.Filenames"/> first, then the longest of the
+        /// <see cref="Language.FilenamePatterns"/> that matches, then the longest of the
+        /// <see cref="Language.Extensions"/> that the name ends with. Case is ignored. A pattern
+        /// with a slash, such as <c>**/.git/config</c>, matches the whole path; others match the
+        /// file name.
+        /// </summary>
+        /// <remarks>
+        /// When several languages claim a file, the order in which their packages were added
+        /// decides, as registration order does in VS Code: the bundled packages come first, then
+        /// the packages loaded with <see cref="LoadFromLocalDir"/> or <c>LoadFromLocalFile</c>, in
+        /// load order. A file name, or a pattern as long as the longest match, in a later package
+        /// wins, so a local package can claim <c>Dockerfile</c> or <c>Dockerfile.*</c> from the
+        /// bundled one. An extension as long as the longest match keeps the first package's
+        /// language, as <see cref="GetLanguageByExtension"/> does.
+        /// </remarks>
+        /// <param name="fileName">A file name, such as <c>Makefile</c>, or a path.</param>
+        /// <returns>The language, or <c>null</c> if no language claims the file.</returns>
+        public Language GetLanguageByFileName(string fileName)
+        {
+            return FindLanguageByFileName(fileName, out _);
+        }
+
+        /// <summary>
+        /// Returns the scope of the grammar for a file, found by its name or path as
+        /// <see cref="GetLanguageByFileName"/> finds its language: <c>source.makefile</c> for
+        /// <c>Makefile</c>, <c>source.dockerfile</c> for <c>Dockerfile.dev</c>, <c>source.cs</c>
+        /// for <c>Program.cs</c>.
+        /// </summary>
+        /// <param name="fileName">A file name, such as <c>Makefile</c>, or a path.</param>
+        /// <returns>The scope name, or <c>null</c> if no language with a grammar claims the file.</returns>
+        public string GetScopeByFileName(string fileName)
+        {
+            Language language = FindLanguageByFileName(fileName, out GrammarDefinition definition);
+            if (language == null)
+                return null;
+
+            // The language's grammar may come from another package: typescript-basics claims
+            // tsconfig.json for jsonc, whose grammar is json's
+            if (definition.Contributes.Grammars != null)
+            {
+                foreach (var grammar in definition.Contributes.Grammars)
+                {
+                    if (language.Id == grammar.Language)
+                        return grammar.ScopeName;
+                }
+            }
+
+            string scope = GetScopeByLanguageId(language.Id);
+            if (scope != null)
+                return scope;
+
+            // As GetScopeByExtension does, for packages whose grammars name no language
+            if (definition.Contributes.Grammars != null)
+            {
+                foreach (var grammar in definition.Contributes.Grammars)
+                {
+                    return grammar.ScopeName;
+                }
+            }
+
+            return null;
+        }
+
+        Language FindLanguageByFileName(string fileName, out GrammarDefinition languageDefinition)
+        {
+            languageDefinition = null;
+            if (string.IsNullOrEmpty(fileName))
+                return null;
+
+            string path = fileName.Replace('\\', '/');
+            string name = path.Substring(path.LastIndexOf('/') + 1);
+
+            Language fileNameMatch = null;
+            GrammarDefinition fileNameDefinition = null;
+
+            Language patternMatch = null;
+            GrammarDefinition patternDefinition = null;
+            int patternLength = 0;
+
+            Language extensionMatch = null;
+            GrammarDefinition extensionDefinition = null;
+            int extensionLength = 0;
+
+            // Packages in the order they were added: the bundled ones, then the local ones in load
+            // order (a Dictionary enumerates in insertion order when nothing is removed). A file
+            // name, or a pattern of equal length, registered later wins, as in VS Code, so a local
+            // package can take Dockerfile from the bundled one. An extension of equal length keeps
+            // the first, as GetLanguageByExtension and GetScopeByExtension do.
+            foreach (GrammarDefinition definition in _availableGrammars.Values)
+            {
+                if (definition.Contributes?.Languages == null)
+                    continue;
+
+                foreach (var language in definition.Contributes.Languages)
+                {
+                    if (language.Filenames != null)
+                    {
+                        foreach (var languageFileName in language.Filenames)
+                        {
+                            if (name.Equals(languageFileName, StringComparison.OrdinalIgnoreCase))
+                            {
+                                fileNameMatch = language;
+                                fileNameDefinition = definition;
+                            }
+                        }
+                    }
+
+                    if (language.FilenamePatterns != null)
+                    {
+                        foreach (var pattern in language.FilenamePatterns)
+                        {
+                            if ((patternMatch == null || pattern.Length >= patternLength) &&
+                                FileNamePattern.IsMatch(pattern, pattern.IndexOf('/') >= 0 ? path : name))
+                            {
+                                patternMatch = language;
+                                patternDefinition = definition;
+                                patternLength = pattern.Length;
+                            }
+                        }
+                    }
+
+                    if (language.Extensions != null)
+                    {
+                        foreach (var extension in language.Extensions)
+                        {
+                            if (extension.Length > extensionLength &&
+                                name.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+                            {
+                                extensionMatch = language;
+                                extensionDefinition = definition;
+                                extensionLength = extension.Length;
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (fileNameMatch != null)
+            {
+                languageDefinition = fileNameDefinition;
+                return fileNameMatch;
+            }
+
+            if (patternMatch != null)
+            {
+                languageDefinition = patternDefinition;
+                return patternMatch;
+            }
+
+            languageDefinition = extensionDefinition;
+            return extensionMatch;
+        }
+
         public string GetScopeByLanguageId(string languageId)
         {
             if (string.IsNullOrEmpty(languageId))
@@ -212,6 +367,10 @@ namespace TextMateSharp.Grammars
 
             foreach (GrammarDefinition definition in _availableGrammars.Values)
             {
+                // A local package may contribute languages and no grammars
+                if (definition.Contributes?.Grammars == null)
+                    continue;
+
                 foreach (var grammar in definition.Contributes.Grammars)
                 {
                     if (languageId.Equals(grammar.Language))
