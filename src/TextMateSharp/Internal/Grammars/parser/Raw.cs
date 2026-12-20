@@ -36,7 +36,7 @@ namespace TextMateSharp.Internal.Grammars.Parser
         public IRawRepository Merge(params IRawRepository[] sources)
         {
             Raw target = new Raw();
-            foreach (IRawRepository source in sources)
+            foreach (IRawRepository source in sources.Prepend(this))
             {
                 Raw sourceRaw = ((Raw)source);
                 foreach (string key in sourceRaw.Keys)

@@ -41,7 +41,6 @@ namespace TextMateSharp.Tests.Grammar
         private static readonly Dictionary<(string, int), string> KnownDifferences = new()
         {
             [("suite1/tests.json", 1)] = "scope names with capture transforms (${1/(#)(#)?/...})",
-            [("suite1/tests.json", 11)] = "nested repository includes in Markdown",
             [("suite1/tests.json", 15)] = "a rule without a match regex (ArgumentNullException in RegExpSource)",
             [("suite1/tests.json", 16)] = "injection grammars (grammarInjections)",
             [("suite1/tests.json", 21)] = "escaping of back-references resolved into end patterns",

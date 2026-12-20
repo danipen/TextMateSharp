@@ -70,6 +70,24 @@ namespace TextMateSharp.Tests.Internal.Grammars.Parser
         }
 
         [Test]
+        public void Merge_KeepsTheKeysOfTheTarget()
+        {
+            // arrange
+            Raw source = new Raw { ["key1"] = "source", ["key2"] = "source" };
+            Raw target = new Raw { ["key1"] = "target", ["key3"] = "target" };
+
+            // act
+            Raw result = (Raw)target.Merge(source);
+
+            // assert
+            Assert.AreEqual(3, result.Count);
+            Assert.AreEqual("source", result["key1"]);
+            Assert.AreEqual("source", result["key2"]);
+            Assert.AreEqual("target", result["key3"]);
+            Assert.AreEqual("target", target["key1"]);
+        }
+
+        [Test]
         public void Merge_EmptySources_ReturnsEmptyTarget()
         {
             // arrange
