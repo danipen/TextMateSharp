@@ -361,7 +361,7 @@ namespace TextMateSharp.Grammars
                         if (grammarPath.StartsWith("./"))
                             grammarPath = grammarPath.Substring(2);
                         grammarPath = grammarPath.Replace("/", ".");
-                        return new Uri(grammarName.ToLower() + "." + grammarPath, UriKind.Relative);
+                        return new Uri(grammarName.ToLowerInvariant() + "." + grammarPath, UriKind.Relative);
                     }
                 }
             }
