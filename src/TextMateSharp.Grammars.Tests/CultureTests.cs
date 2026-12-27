@@ -11,7 +11,7 @@ namespace TextMateSharp.Grammars.Tests
     {
         [TestCase(".ini", "key=value", "keyword.other.definition.ini")]
         [TestCase(".css", "@IMPORT url(a.css);", "keyword.control.at-rule.import.css")]
-        [TestCase(".php", "CONTINUE;", "keyword.control.continue.php")]
+        [TestCase(".php", "FINAL CLASS A {}", "storage.modifier.final.php")]
         public void Tokenizes_With_The_Scopes_Of_The_Grammar(string extension, string line, string scope)
         {
             var options = new RegistryOptions(ThemeName.DarkPlus);
