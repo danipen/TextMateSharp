@@ -110,11 +110,11 @@ namespace TextMateSharp.Internal.Utils
                 }
                 if (commandSpan.SequenceEqual("downcase".AsSpan()))
                 {
-                    return result.ToLower();
+                    return result.ToLowerInvariant();
                 }
                 else if (commandSpan.SequenceEqual("upcase".AsSpan()))
                 {
-                    return result.ToUpper();
+                    return result.ToUpperInvariant();
                 }
                 else
                 {
