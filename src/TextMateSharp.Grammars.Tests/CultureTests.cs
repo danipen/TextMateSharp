@@ -10,7 +10,7 @@ namespace TextMateSharp.Grammars.Tests
     public class CultureTests
     {
         [TestCase(".ini", "key=value", "keyword.other.definition.ini")]
-        [TestCase(".css", "@IMPORT url(a.css);", "keyword.control.at-rule.import.css")]
+        [TestCase(".css", "a { width: 1IN }", "keyword.other.unit.in.css")]
         [TestCase(".php", "FINAL CLASS A {}", "storage.modifier.final.php")]
         public void Tokenizes_With_The_Scopes_Of_The_Grammar(string extension, string line, string scope)
         {
